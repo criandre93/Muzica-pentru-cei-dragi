@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Reclame cu muzică personalizată — Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .note { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto; }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-purple-50 to-white min-h-screen text-gray-800">
+  <header class="max-w-4xl mx-auto p-6">
+    <div class="flex items-center justify-between">
+      <h1 class="text-3xl font-extrabold">Reclame cu muzică personalizată</h1>
+      <nav class="space-x-4">
+        <a href="#services" class="text-sm">Servicii</a>
+        <a href="#how" class="text-sm">Cum funcționează</a>
+        <a href="#demo" class="text-sm">Demo</a>
+      </nav>
+    </div>
+    <p class="mt-3 text-sm text-gray-600">Creează reclame audio/video unice pentru zi de naștere, aniversare de nuntă și alte ocazii.</p>
+  </header>
+
+  <main class="max-w-4xl mx-auto p-6 space-y-8">
+
+    <section class="rounded-2xl bg-white/80 p-6 shadow-md">
+      <div class="grid md:grid-cols-2 gap-6 items-center">
+        <div>
+          <h2 class="text-2xl font-bold">Transformăm mesajele în muzică</h2>
+          <p class="mt-2 text-gray-600">Alege tipul de eveniment, scrie câteva fraze și primești o reclamă personalizată — voce + muzică de fundal. Poți folosi reclama la eveniment, în social media sau ca surpriză.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="demo" class="rounded-2xl bg-white/80 p-6 shadow-md">
+      <h3 class="text-xl font-semibold">Demo live — construiește o reclamă</h3>
+
+      <div class="mt-4 grid md:grid-cols-2 gap-6">
+        <form id="demoForm" class="space-y-4">
+          <label class="block">
+            <span class="text-sm font-medium">Tip eveniment</span>
+            <select id="eventType" class="mt-1 block w-full rounded-md border-gray-200 shadow-sm">
+              <option>Zi de naștere</option>
+              <option>Aniversare nuntă</option>
+              <option>Mesaj surpriză</option>
+            </select>
+          </label>
+
+          <label class="block">
+            <span class="text-sm font-medium">Nume persoană</span>
+            <input id="name" class="mt-1 block w-full rounded-md border-gray-200 shadow-sm" placeholder="Ex: Maria" />
+          </label>
+
+          <label class="block">
+            <span class="text-sm font-medium">Mesaj</span>
+            <input id="line" class="mt-1 block w-full rounded-md border-gray-200 shadow-sm" placeholder="La mulți ani, Maria!" />
+          </label>
+
+          <div class="flex gap-3">
+            <button id="previewBtn" type="button" class="px-4 py-2 bg-green-600 text-white rounded">Previzualizare</button>
+            <button id="stopBtn" type="button" class="px-4 py-2 bg-red-500 text-white rounded">Oprește</button>
+            <button id="downloadBtn" type="button" class="px-4 py-2 bg-blue-600 text-white rounded">Descarcă MP3 Demo</button>
+          </div>
+        </form>
+
+        <div class="p-4 border rounded-lg">
+          <h4 class="font-semibold">Player & Comenzi</h4>
+          <div class="mt-3">
+            <div id="status" class="text-sm text-gray-600">Stare: inactiv</div>
+            <audio id="audioPlayer" controls class="mt-2 w-full"></audio>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-4xl mx-auto p-6 text-center text-xs text-gray-500">
+    © <span id="year"></span> Reclame Muzică Personalizată — Demo
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    let audioCtx=null;
+    let currentBg=null;
+    let mediaRecorder=null;
+    let audioChunks=[];
+
+    function ensureAudioCtx(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }
+
+    function speakAndRecord(text){
+      return new Promise(resolve=>{
+        ensureAudioCtx();
+        const dest=audioCtx.createMediaStreamDestination();
+        const utter=new SpeechSynthesisUtterance(text);
+        const synthStream=dest.stream;
+
+        // MediaRecorder
+        mediaRecorder=new MediaRecorder(synthStream);
+        audioChunks=[];
+        mediaRecorder.ondataavailable=e=>audioChunks.push(e.data);
+        mediaRecorder.onstop=()=>{
+          const blob=new Blob(audioChunks,{type:'audio/mp3'});
+          const url=URL.createObjectURL(blob);
+          const player=document.getElementById('audioPlayer');
+          player.src=url;
+          resolve(blob);
+        };
+
+        const source=audioCtx.createMediaStreamSource(synthStream);
+        source.connect(audioCtx.destination);
+
+        utter.onend=()=>{ mediaRecorder.stop(); };
+        mediaRecorder.start();
+        window.speechSynthesis.speak(utter);
+      });
+    }
+
+    const previewBtn=document.getElementById('previewBtn');
+    const stopBtn=document.getElementById('stopBtn');
+    const downloadBtn=document.getElementById('downloadBtn');
+    const status=document.getElementById('status');
+    let lastBlob=null;
+
+    previewBtn.addEventListener('click', async()=>{
+      const name=document.getElementById('name').value||'—';
+      const line=document.getElementById('line').value||'La mulți ani, Maria!';
+      status.textContent='Redă demo...';
+      lastBlob=await speakAndRecord(line);
+      status.textContent='Demo gata, poți asculta sau descărca';
+    });
+
+    stopBtn.addEventListener('click',()=>{ window.speechSynthesis.cancel(); status.textContent='Oprit'; });
+
+    downloadBtn.addEventListener('click',()=>{
+      if(!lastBlob){ alert('Mai întâi generează demo-ul.'); return; }
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(lastBlob);
+      a.download='demo.mp3';
+      a.click();
+    });
+  </script>
+</body>
+</html>
